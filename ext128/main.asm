@@ -108,6 +108,9 @@ ext_main:
         ld de,n_close
         call namecmp
         jp z,es_close
+        ld de,n_sprite
+        call namecmp
+        jp z,es_spr
 not_ours:
         ld bc,$7FFD
         xor a

@@ -1435,6 +1435,7 @@ n_circle: db 6, "circle"
 
         include "print32.asm"
         include "io128.asm"
+        include "sprite.asm"
 
         org $3B00
 TA2:    ; SCREEN 3: colour -> attribute (ink = paper, BRIGHT)

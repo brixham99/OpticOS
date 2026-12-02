@@ -149,7 +149,7 @@ Main ROM: section-end slack was 14 bytes (J1 6, K 3, H 3, I 2). The stream hooks
 | `SOUND` / `NOISE` / `ENVELOPE` | 315 + 27 dispatch | built; includes the shared AY and argument helpers |
 | `OPEN` / `CLOSE` / `PRINT #` / `INPUT #`, `"AI"` hook, message | 257 + 24 dispatch | built; hook body 21 bytes |
 | **Step 3 total** | **623** | 7,431 left |
-| Masked sprite (estimate, design with Nathan) | 450–750 hi-res only; 650–1,000 with SCREEN 2/3 | parse ~60, masked blit with shift ~150–200, clipping ~80–150, save-under ~80–120, definitions ~60–100; no main-ROM bytes (statement via `ext_hook`, a function via the existing `xfn` hook) |
+| Masked sprite (`SPRITE k,x,y` / `SPRITE k`) | 591 built: about 410 SCREEN 0/1, 180 SCREEN 2 | approved and built after step 3; no main-ROM bytes; see `docs/opticbasic128-screen.md`. Extension then 6,840 free |
 | `PLAY` string parser (optional, later) | 400–800 | |
 | `ASK` + IF1 serial I/O (LLM-link, fills `ai_io`) | 600–1,200 | streams already done |
 
@@ -232,9 +232,9 @@ Nathan confirmed:
 - `SOUND` / `NOISE` / `ENVELOPE` and the stream/`"AI"` hook land in the **same release** as tape-only SAY. A string `PLAY` stays later.
 - Keep the wording **`Speech not loaded`**.
 
-Build step 1 moved the then-current engine onto tape and put the stub in the extension ROM. A Q1 rebuild was tried on the matching OpticVoice branch; live Fuse showed it harsher than released v1.1, so the tape-only build keeps the v1.1 sound data and player (`say128.tap` 61,300 bytes). Step 3 added `SOUND` / `NOISE` / `ENVELOPE` and the streams with the `"AI"` hook (§3); the main ROM gained only the two `#` hooks. `PLAY` and the masked sprite later.
+Build step 1 moved the then-current engine onto tape and put the stub in the extension ROM. A Q1 rebuild was tried on the matching OpticVoice branch; live Fuse showed it harsher than released v1.1, so the tape-only build keeps the v1.1 sound data and player (`say128.tap` 61,300 bytes). Step 3 added `SOUND` / `NOISE` / `ENVELOPE` and the streams with the `"AI"` hook (§3); the main ROM gained only the two `#` hooks. Masked sprites followed (SCREEN 0/1 and 2). `PLAY` later.
 
 ## 9. Remaining questions
 
-None that block. The masked sprite's design is Nathan's (budget in §3). Optional later: a reduced 48K beeper refresh, and whether a numbered Sinclair-BASIC spelling program is wanted in a following cut.
+None that block. Optional later: a reduced 48K beeper refresh, and whether a numbered Sinclair-BASIC spelling program is wanted in a following cut.
 
