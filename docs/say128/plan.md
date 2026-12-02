@@ -2,7 +2,7 @@
 
 Design only. No ROM code in this phase. British English.
 
-Nathan, 2 December 2026: remove SAY from the extension ROM and make it tape-only; recreate the sounds at higher quality to make full use of the AY; spend the freed ROM on new sound commands and on `OPEN` file channels, so the later ZX LLM link has somewhere to land. A further note the same day: all SAY material moves to the OpticVoice repository, which will maintain 48K and 128K engines; OpticVoice is to be productised (manual, graphics, box/inlay, utilities), starting with a UK-spelling program for children.
+Nathan, 2 December 2026: remove SAY from the extension ROM and make it tape-only; recreate the sounds at higher quality to make full use of the AY; spend the freed ROM on new sound commands and on `OPEN` file channels, so the later ZX LLM link has somewhere to land. A further note the same day: all SAY material moves to the OpticVoice repository, which will maintain 48K and 128K engines; OpticVoice is to be productised (manual, graphics, utilities), starting with a UK-spelling program for children.
 
 This is the **OpticOS-side** plan (stub, freed ROM, sound and stream commands, the interface the engine must honour, and how releases link). The matching OpticVoice plan — engines, tapes, productisation and the spelling program — lives in that repo on the same branch name, `say128-remodel` (`docs/say128/plan.md` in [brixham99/OpticVoice](https://github.com/brixham99/OpticVoice)). Ask before opening any new repository or publishing a release.
 
@@ -18,7 +18,7 @@ After the remodel, **all of the engine and its tables leave the ROM**. What stay
 - If the engine is not in RAM, SAY reports **`Speech not loaded`** (a clearer message than the current bank-4 text).
 - `SAY LOAD` loads the **engine plus** the sound data, then later SAY forms jump into the engine.
 - A 128K with OpticOS in both slots (no extension) is unchanged: `SAY` is still `No such PROC or FN`.
-- 48K has no slot-1 ROM, so the extension stub never runs there. Whether the main-ROM hook gains a tiny RAM-vector check, so a loaded 48K engine can be called as `SAY`, is an open question (§7, §9): the main ROM has only 102 bytes free. Until then, 48K OpticVoice stays `LOAD` plus `USR` / a PROC, as today.
+- 48K has no slot-1 ROM, so the extension stub never runs there. **48K SAY is called with `USR`.**
 
 ### Where the engine lives
 
@@ -95,7 +95,7 @@ Pushing the sample rate well above 13.5 kHz, or doubling samples per period, is 
 2. Rebuild `aytab` and re-render every allophone from the existing clean-room formant synthesiser at higher quality.
 3. Mix in the AY noise generator for fricatives.
 4. Spend the spare 5,142 bytes in bank 3, and the ~9K left in bank 4 after the engine, on better transitions and a small diphone or extra-fricative set if they earn their keep.
-5. Do not ship a full beeper bank on the default tape. A reduced beeper may follow later if anything is left in bank 4.
+5. Do not ship a beeper bank on the 128K tape. `SAY VOICE BUZZER` is not offered.
 
 ### Source material and licence
 
@@ -192,11 +192,11 @@ A short contract, so the two repos can move independently. Version the header; a
 
 ## 6. Release packaging
 
-OpticVoice **releases the tapes** (48K `opticvoice`, 128K `say128`, later the spelling program and any inlay/manual PDFs) from its own GitHub releases. OpticOS **does not** attach those tapes to later OpticOS releases. The OpticOS README, the 128K section, and `docs/release-notes-v*.md` **link** to the matching OpticVoice release instead.
+OpticVoice **releases the tapes** (48K `opticvoice`, 128K `say128`, later the spelling program and the manual PDF) from its own GitHub releases. OpticOS **does not** attach those tapes to later OpticOS releases. The OpticOS README, the 128K section, and `docs/release-notes-v*.md` **link** to the matching OpticVoice release instead.
 
 The `say128` files already on the OpticOS v1.1 release can stay there as a historical snapshot; new quality and engine-on-tape builds are OpticVoice's to publish. No Sinclair or OpticOS ROM is ever an OpticVoice asset.
 
-Productisation of OpticVoice (manual, branding, box/inlay, README grabs, the spelling program) is described in the OpticVoice plan, not here.
+Productisation of OpticVoice (manual, branding, README grabs, the spelling program) is described in the OpticVoice plan, not here.
 
 ## 7. Phases and a Fuse test plan
 
@@ -216,16 +216,23 @@ Fuse (128K, v1.1 `opticos.rom` + the rebuilt extension, then the new `say128.tzx
 - After phase 4: `OPEN #4,"AI"` then `PRINT #4;"hi"` reports the defined not-connected error; `CLOSE #4` is clean.
 - `tools/similarity_check.py` against `/workspace/ultimate/roms/48.rom` on both the main ROM (if touched at all) and the extension. No Sinclair ROM, no IF1 ROM, no dumps committed.
 
-## 8. Open questions for Nathan
+## 8. Agreed (2 December 2026)
 
-1. **Beeper:** drop the full beeper bank from the default tape (recommended), keep a reduced one in the remainder of bank 4, or also ship a legacy `say128` tape with today's sounds?
-2. Please confirm **Q1** (same 13.5 kHz DAC, better synthesis, noise on fricatives) rather than a much larger raw-sample or 256-sample-per-period set that will not fit banks 6, 1 and 3.
-3. Is **`Speech not loaded`** the wording you want (in place of `No speech data in bank 4`)?
-4. **Sound commands:** `SOUND` / `NOISE` / `ENVELOPE` first, with a string `PLAY` later if at all?
-5. Should **streams and the `"AI"` hook** land in the same release as tape-only SAY, or in the next one?
-6. Agree that the **engine lives in bank 4** and **bank 7 stays free** for `SCREEN FLIP`?
-7. Default voice **AY only**, with `SAY VOICE BUZZER` either going away or meaning a reduced beeper if one is present?
-8. Confirm the **repo split**: engines, data, tools and tapes live only in OpticVoice; OpticOS keeps the stub and **links** to OpticVoice releases. No new repository.
-9. 48K `SAY` as a keyword (a RAM-vector check in the main-ROM hook) in a later cut, or **48K stays `USR` / PROC**?
-10. Branding on OpticVoice product materials: **Anderson Family - Gaming Creations** and **© 2026 - Made in England**, with Optica Technology Design kept on the formal licence line (as on Happy Bat / OpticOS)?
+Nathan confirmed:
+
+- Branding is **Optica Technology Design** throughout, in the form `Optica Technology Design · © 2026 - Made in England`. Not Anderson Family - Gaming Creations.
+- No cassette inlay, and no box sleeve unless a later plan really needs one (skip both).
+- Drop 128K beeper speech. Default voice is the AY. `SAY VOICE BUZZER` is not offered on 128K.
+- **Q1** sound quality as planned (a later build step, not step 1).
+- 48K SAY is called with **`USR`**, not a keyword hook.
+- The UK spelling program goes on the **same tape** as the speech data.
+- No new repositories; use the existing OpticOS and OpticVoice repos.
+- `SOUND` / `NOISE` / `ENVELOPE` and the stream/`"AI"` hook land in the **same release** as tape-only SAY. A string `PLAY` stays later.
+- Keep the wording **`Speech not loaded`**.
+
+Build step 1 (this branch) moves the present-quality engine onto tape and puts the stub in the extension ROM. The Q1 re-synthesis is the next step.
+
+## 9. Remaining questions
+
+None that block step 1. Optional later: a reduced 48K beeper refresh, and whether a numbered Sinclair-BASIC spelling program is wanted in a following cut.
 
