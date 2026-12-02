@@ -223,16 +223,16 @@ Nathan confirmed:
 - Branding is **Optica Technology Design** throughout, in the form `Optica Technology Design · © 2026 - Made in England`. Not Anderson Family - Gaming Creations.
 - No cassette inlay, and no box sleeve unless a later plan really needs one (skip both).
 - Drop 128K beeper speech. Default voice is the AY. `SAY VOICE BUZZER` is not offered on 128K.
-- **Q1** sound quality as planned (a later build step, not step 1).
+- **Q1** sound quality as planned (done on the matching OpticVoice `say128-remodel` branch; rate and period kept, tape 65,436 bytes).
 - 48K SAY is called with **`USR`**, not a keyword hook.
 - The UK spelling program goes on the **same tape** as the speech data.
 - No new repositories; use the existing OpticOS and OpticVoice repos.
 - `SOUND` / `NOISE` / `ENVELOPE` and the stream/`"AI"` hook land in the **same release** as tape-only SAY. A string `PLAY` stays later.
 - Keep the wording **`Speech not loaded`**.
 
-Build step 1 (this branch) moves the present-quality engine onto tape and puts the stub in the extension ROM. The Q1 re-synthesis is the next step.
+Build step 1 moved the then-current engine onto tape and put the stub in the extension ROM (unchanged for Q1). Q1 re-synthesis is done in OpticVoice. Next: `SOUND` / `NOISE` / `ENVELOPE` plus streams, in the same release; `PLAY` later.
 
 ## 9. Remaining questions
 
-None that block step 1. Optional later: a reduced 48K beeper refresh, and whether a numbered Sinclair-BASIC spelling program is wanted in a following cut.
+None that block the next step (`SOUND` / `NOISE` / `ENVELOPE` plus streams). Optional later: a reduced 48K beeper refresh, and whether a numbered Sinclair-BASIC spelling program is wanted in a following cut.
 
