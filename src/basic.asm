@@ -548,6 +548,9 @@ pp_end: pop af                  ; the sentinel must be next
 
 ; ---------------------------------------------------- statements
 st_print:
+        rst $18                 ; PRINT #n: streams live in the 128K extension
+        cp '#'
+        jp z,ext_hook
         ld hl,(ATTR_P)          ; temporary colours start as the permanent ones
         ld (ATTR_T),hl
 sp_lp:  rst $18

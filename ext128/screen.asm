@@ -1415,11 +1415,11 @@ cpt_o:  pop de
         ret
 
 ; chkbrk: if CAPS+SPACE is held, raise OpticOS's BREAK (after paging back)
-chkbrk: ld a,$7F
+chkbrk: ld a,$FE                ; CAPS SHIFT row, then SPACE's
         in a,($FE)
         rra
         ret c
-        ld a,$FE
+        ld a,$7F
         in a,($FE)
         rra
         ret c
@@ -1434,6 +1434,7 @@ n_box:  db 3, "box"
 n_circle: db 6, "circle"
 
         include "print32.asm"
+        include "io128.asm"
 
         org $3B00
 TA2:    ; SCREEN 3: colour -> attribute (ink = paper, BRIGHT)

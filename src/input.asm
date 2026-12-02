@@ -17,7 +17,7 @@ in_v:   ld bc,in_get
 v_list: push bc
         rst $18
         cp 1
-        jp nz,err_syn
+        jp nz,in_hash
         call var_ref            ; HL = value, A = type
         pop bc
         push bc

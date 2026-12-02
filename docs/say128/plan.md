@@ -111,16 +111,17 @@ About **8,428 bytes** will be free in the extension after compacting (7,224 newl
 
 ### New sound commands
 
-Lean register-level control of the AY, in OpticBASIC, with no line numbers. A string `PLAY` language can wait; it is the expensive part.
+Lean register-level control of the AY, in OpticBASIC, with no line numbers. A string `PLAY` language can wait; it is the expensive part. As built (step 3):
 
 ```
-SOUND 1, 428, 50, 12
-SOUND 1 OFF
-NOISE 4, 8
-ENVELOPE 1000, 10
+SOUND 1,254,15        tone on channel A, about 436 Hz, full volume
+NOISE 2,8,12          noise on channel B
+ENVELOPE 600,14       envelope period and shape; volume 16 follows it
+SOUND 3,200,16
+WAIT 100: SOUND       SOUND or NOISE alone silences all three channels
 ```
 
-`SOUND channel, period, duration, volume` starts a tone on channel 1–3 (`period` is the AY 12-bit tone period; a later convenience can take a note name). `NOISE period, volume` programmes the noise generator and mixer. `ENVELOPE period, shape` programmes the AY hardware envelope (registers 11–13). These can also serve as test hooks for the new speech player's mixer and noise path. They do not copy the Sinclair 128 `PLAY` ROM; they are a clean-room, smaller surface.
+`SOUND c,p,v`: channel 1–3, AY tone period 1–4095 (0 = off; frequency 1773400 / (16 × p) Hz), volume 0–15 or 16 for the envelope. `NOISE c,n,v`: the same channel plays the one noise generator, period 1–31 (0 = off), instead of a tone. `ENVELOPE p,s`: period 0–65535, shape 0–15; writing it restarts the envelope. A channel is tone or noise, not both (mix them on two channels). There is no duration argument; use `WAIT`. Bad values give `Value outside range`. Clean-room and smaller than the Sinclair 128 `PLAY`.
 
 ### Streams and the AI hook
 
@@ -133,25 +134,26 @@ INPUT #4;a$
 CLOSE #4
 ```
 
-A channel table for streams 4–15, device names as short strings (`"AI"` now, others later), and input/output vectors on each channel. `PRINT #` and `INPUT #` follow the existing `PRINT` / `INPUT` item rules. The `"AI"` device is a **hook**: a documented slot whose body (Interface 1 bit-bang, FIFOs, helper) is the LLM-link work, not this remodel. Until that lands, `OPEN #4,"AI"` can succeed and I/O can return a defined `Not connected` (or equivalent) rather than crashing.
+As built (step 3): `OPEN #n,"AI"` for n 4–15 marks the stream open in `STRMS` (the value is channel S's offset, so old code that opens the stream reaches the screen). `"AI"` is the only device (any case); others give `Bad argument`, and n 0–3 give `Value outside range`. `CLOSE #n` clears it. `PRINT #n` and `INPUT #n` for n 0–3 are the screen and keyboard as plain `PRINT` / `INPUT` (one `;` or `,` after the number is skipped). On an open `"AI"` stream they call `ai_io`, the hook for the LLM-link body, which reports `Not connected` (error 24, own message) for now. A stream that is not open gives `No such stream`. `READ #` is a syntax error. On a 48K, or with no extension ROM, `PRINT #` / `INPUT #` give `No such PROC or FN`.
 
 `ASK "…";a$` stays in the LLM-link plan. It can be added here as a thin wrapper once the `"AI"` channel exists, or with the serial code in that later phase.
 
-### Budget table
+### Budget (measured 2 December 2026, after step 3)
 
-| Item | Bytes (estimate) | Notes |
+Extension ROM (`ext128/build.py`): 8,054 bytes free before step 3 (code to `$1F7A`, plus `$3B10–$3BFF` and `$3D00–$3FFF`); **7,431 free** after. The holes below `$0DAC` between the fixed hook addresses (about 3.3K) are not counted; they are fine for tables, but code there must avoid Fuse's tape-trap addresses in ROM 1.
+
+Main ROM: section-end slack was 14 bytes (J1 6, K 3, H 3, I 2). The stream hooks cost 11 (`st_print` 6, `in_hash` 5); two `jp`→`jr` in section K paid 2 back. J1 and K are now full; 5 bytes of slack are left (H 3, I 2). Fixed addresses are unchanged.
+
+| Item | Bytes | Notes |
 |---|---:|---|
-| SAY stub (remains in the ROM) | ~400 | Already subtracted in the 8,428 figure |
-| `SOUND` / `NOISE` / `ENVELOPE` | 400–600 | First sound-command cut |
-| Channel table, `OPEN #` / `CLOSE #` / `PRINT #` / `INPUT #` | 400–700 | Matches the LLM-link stream estimate |
-| `"AI"` device hook (no serial yet) | 80–150 | Slot only |
-| Messages, dispatch table, slack | 200–400 | |
-| **Subtotal for this remodel** | **about 1.1–2.3K** | Comfortably inside 8,428 |
+| `SOUND` / `NOISE` / `ENVELOPE` | 315 + 27 dispatch | built; includes the shared AY and argument helpers |
+| `OPEN` / `CLOSE` / `PRINT #` / `INPUT #`, `"AI"` hook, message | 257 + 24 dispatch | built; hook body 21 bytes |
+| **Step 3 total** | **623** | 7,431 left |
+| Masked sprite (estimate, design with Nathan) | 450–750 hi-res only; 650–1,000 with SCREEN 2/3 | parse ~60, masked blit with shift ~150–200, clipping ~80–150, save-under ~80–120, definitions ~60–100; no main-ROM bytes (statement via `ext_hook`, a function via the existing `xfn` hook) |
 | `PLAY` string parser (optional, later) | 400–800 | |
-| `ASK` + IF1 serial I/O (LLM-link) | 600–900 | From the LLM-link plan; uses the hook |
+| `ASK` + IF1 serial I/O (LLM-link, fills `ai_io`) | 600–1,200 | streams already done |
 
-Even with `PLAY` and the full LLM-link I/O later, the extension would still have several kilobytes spare.
-
+Everything fits, with at least about 4.5K to spare even at the top of every range. Nothing has to give. Sprite data and save-under buffers need RAM outside bank 7 (SCREEN FLIP) and banks 4, 6, 1, 3 (speech), for example above RAMTOP as the UDGs are.
 
 ## 4. Repo split
 
@@ -214,7 +216,7 @@ Fuse (128K, v1.1 `opticos.rom` + the rebuilt extension, then the new `say128.tzx
 - 48K, same main ROM, no speech tape: `SAY` → `No such PROC or FN`. The 48K OpticVoice tape still `LOAD`s and speaks through the beeper (`USR` / PROC). A 48K tape must not be accepted by 128K `SAY LOAD`, and vice versa.
 - After phase 3: a short unnumbered snippet that uses `SOUND` and `ENVELOPE` is audible; after a SAY the AY is left in a known state.
 - After phase 4: `OPEN #4,"AI"` then `PRINT #4;"hi"` reports the defined not-connected error; `CLOSE #4` is clean.
-- `tools/similarity_check.py` against `/workspace/ultimate/roms/48.rom` on both the main ROM (if touched at all) and the extension. No Sinclair ROM, no IF1 ROM, no dumps committed.
+- `tools/similarity_check.py` against `/workspace/ultimate/roms/48.rom` on both the main ROM (if touched at all) and the extension (with `skip=` for the extension's 8×8 font, which `ext128/build.py` prints). No Sinclair ROM, no IF1 ROM, no dumps committed.
 
 ## 8. Agreed (2 December 2026)
 
@@ -230,9 +232,9 @@ Nathan confirmed:
 - `SOUND` / `NOISE` / `ENVELOPE` and the stream/`"AI"` hook land in the **same release** as tape-only SAY. A string `PLAY` stays later.
 - Keep the wording **`Speech not loaded`**.
 
-Build step 1 moved the then-current engine onto tape and put the stub in the extension ROM. A Q1 rebuild was tried on the matching OpticVoice branch; live Fuse showed it harsher than released v1.1, so the tape-only build keeps the v1.1 sound data and player (`say128.tap` 61,300 bytes). The OpticOS ROM is unchanged. Next: `SOUND` / `NOISE` / `ENVELOPE` plus streams, in the same release; `PLAY` later.
+Build step 1 moved the then-current engine onto tape and put the stub in the extension ROM. A Q1 rebuild was tried on the matching OpticVoice branch; live Fuse showed it harsher than released v1.1, so the tape-only build keeps the v1.1 sound data and player (`say128.tap` 61,300 bytes). Step 3 added `SOUND` / `NOISE` / `ENVELOPE` and the streams with the `"AI"` hook (§3); the main ROM gained only the two `#` hooks. `PLAY` and the masked sprite later.
 
 ## 9. Remaining questions
 
-None that block the next step (`SOUND` / `NOISE` / `ENVELOPE` plus streams). Optional later: a reduced 48K beeper refresh, and whether a numbered Sinclair-BASIC spelling program is wanted in a following cut.
+None that block. The masked sprite's design is Nathan's (budget in §3). Optional later: a reduced 48K beeper refresh, and whether a numbered Sinclair-BASIC spelling program is wanted in a following cut.
 

@@ -141,3 +141,17 @@ Caps+9 toggles G-mode in SCREEN 1 only.  While it is on, a–u / A–U insert co
 `USR "a"` was not added: after G-mode, the tokeniser and the CLEAR cap, section K had only three free bytes, which is not enough for a string form of USR.  `PEEK` of the UDG sysvar still gives the address of glyph `a`.
 
 The demo `examples/src/udg128.bas` (tape `examples/udg128.tap` / `.tzx`) POKEs a spaceship and an alien and prints them in SCREEN 1.  The screenshot is `docs/screenmodes/udg_mode1.png`.
+
+## Sound and streams (say128-remodel step 3)
+
+| Statement | Meaning |
+|---|---|
+| `SOUND c,p,v` | Channel c 1–3 plays AY tone period p 1–4095 (0 = off) at volume v 0–15, or 16 to follow the envelope. Frequency is 1773400 / (16 × p) Hz; 254 is about 436 Hz. |
+| `NOISE c,n,v` | Channel c plays noise period n 1–31 (0 = off) instead of a tone. One noise generator is shared. |
+| `ENVELOPE p,s` | Envelope period 0–65535 and shape 0–15 (restarts it). |
+| `SOUND` / `NOISE` | On their own: all channels silent. |
+| `OPEN #n,"AI"` | n 4–15. `"AI"` is the only device (groundwork for the LLM link). |
+| `CLOSE #n` | Closes it. |
+| `PRINT #n…` / `INPUT #n…` | n 0–3: screen and keyboard, as `PRINT` / `INPUT`. An open `"AI"` stream: `Not connected` until the link is written. Not open: `No such stream`. |
+
+Sounds keep playing until changed; time them with `WAIT`. For example `SOUND 1,254,15: WAIT 50: SOUND`, or `ENVELOPE 600,14: SOUND 3,200,16: WAIT 100: SOUND`.

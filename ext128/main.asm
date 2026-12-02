@@ -75,6 +75,9 @@ ret_x:  out (c),a
         jp ext_main
 ext_main:
         ld hl,(CH_ADD)
+        ld a,(hl)
+        cp '#'
+        jp z,es_hash
         inc hl
         inc hl
         inc hl
@@ -90,6 +93,21 @@ ext_main:
         ld de,n_say
         call namecmp
         jp z,em_say
+        ld de,n_sound
+        call namecmp
+        jp z,es_snd
+        ld de,n_noise
+        call namecmp
+        jp z,es_noi
+        ld de,n_env
+        call namecmp
+        jp z,es_env
+        ld de,n_open
+        call namecmp
+        jp z,es_open
+        ld de,n_close
+        call namecmp
+        jp z,es_close
 not_ours:
         ld bc,$7FFD
         xor a

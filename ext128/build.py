@@ -19,6 +19,7 @@ NEED = [
     'err_type', 'err_syn', 'err_arg', 'err_nomem', 'LD_BYTES', 'T_LOAD',
     'xgo', 'x_rst', 'pop_int', 'push_u', 'err_rng', 'CLS', 'err_brk',
     'print_a', 'scroll', 'set_colour', 'po_oos',
+    'is_end', 'st_print', 'st_input', 'in_get', 'rd_get', 'err_a',
 ]
 missing = [k for k in NEED if k not in sym]
 if missing:
@@ -75,6 +76,8 @@ print('opticos128ext.rom: code through $%04X, %d bytes free '
           last, free, last, ' + $3D00-$3FFF' if free_ay else ''))
 print('  stub em_say $%04X, TA2 $%04X, TA $%04X' % (
     end.get('em_say', 0), end.get('TA2', 0), end.get('TA', 0)))
+print('  similarity: tools/similarity_check.py build/opticos128ext.rom 48.rom'
+      ' skip=%04X-%04X (font8)' % (end['font8'], end['font8'] + 768))
 if last > 0x3B00:
     sys.exit('code ran into TA2 at $3B00')
 if end.get('TA2') != 0x3B00 or end.get('TA') != 0x3C00:
