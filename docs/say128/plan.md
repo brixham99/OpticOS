@@ -230,7 +230,7 @@ Nathan confirmed:
 - `SOUND` / `NOISE` / `ENVELOPE` and the stream/`"AI"` hook land in the **same release** as tape-only SAY. A string `PLAY` stays later.
 - Keep the wording **`Speech not loaded`**.
 
-Build step 1 moved the then-current engine onto tape and put the stub in the extension ROM (unchanged for Q1). Q1 re-synthesis is done in OpticVoice. Next: `SOUND` / `NOISE` / `ENVELOPE` plus streams, in the same release; `PLAY` later.
+Build step 1 moved the then-current engine onto tape and put the stub in the extension ROM (unchanged for Q1). Q1 re-synthesis is done in OpticVoice; a table/quantiser bug in the first Q1 cut was fixed there (tape still 65,436 bytes; OpticOS ROM unchanged). Next: `SOUND` / `NOISE` / `ENVELOPE` plus streams, in the same release; `PLAY` later.
 
 ## 9. Remaining questions
 
