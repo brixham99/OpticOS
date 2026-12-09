@@ -14,7 +14,7 @@ Coloured paint orbs rain down eight lanes. Your ship can be red, green, cyan or 
 
 | Key | Action |
 |---|---|
-| O / P | move one lane left / right (hold to keep going) |
+| O / P | glide left / right: 1 chunk on a tap, 2 chunks a pass while held (a lane is 8 chunks) |
 | Q / A | next / previous ship colour |
 | SPACE | fire |
 
@@ -27,6 +27,8 @@ Coloured paint orbs rain down eight lanes. Your ship can be red, green, cyan or 
 
 ![Game over](prismrain/gameover.png)
 
+![The ship between lanes](prismrain/glide.png)
+
 ![Gameplay](prismrain/prismrain_gameplay.gif)
 
 ## How it is built
@@ -35,8 +37,18 @@ Coloured paint orbs rain down eight lanes. Your ship can be red, green, cyan or 
 - **No attribute clash.** Sprites sit on bands of blue, cyan, magenta and green, with differently coloured lane markers on the ground and a rainbow rule under the score, and still show all their own colours. The sky palette changes each level.
 - **Sprite rules.** Orbs live in fixed lanes, so sprites never overlap each other; collisions are decided before drawing. A sprite is hidden before it is changed, and every sprite is hidden (highest number first) before SCREEN 1 is used for the title and game-over screens or CLS is called.
 - **HUD.** PRINT in SCREEN 2 would switch the display to text, so the score (seven-segment digits), level and lives are drawn with BOX and PLOT, redrawing only digits that changed.
-- **Sound.** The loop never waits for sound. The shot is a falling tone on channel 1 and the colour-change blip a tone on channel 3, each switched off by a small frame timer in the loop; the catch arpeggio, explosion (`NOISE 2,12,16` with `ENVELOPE 1500,0`), death sweep and level-up jingle run only at moments where a short pause is fine. The title jingle and game-over fanfare use SOUND on channels 1 and 2.
-- **Speed.** Orbs fall by adding a per-level rate to a budget; each whole unit moves every orb one chunk. Measured in Fuse 128K over a whole game (death and level-up pauses included), a pass of the main loop averages 8–9 frames, so about 6 passes a second. Orbs cross the screen in about 6–7 seconds on level 1.
+- **Ship movement.** The ship is a SCREEN 2 sprite, and sprites move in whole chunks, so the ship now glides one chunk at a time (`sx`, 0–56) instead of jumping a lane (8 chunks). A tap of O or P moves it 1 chunk; while the key is held it moves 2 chunks a pass. The orbs still live in the eight lanes: the ship and the shot are tested against the lanes their sprite covers (`lo()` lane table, `touch`/`shothit`), so catching and shooting work between lanes. No machine code was needed.
+- **Sound.** All effects are AY: chords and harmonies on the three channels, detuned pairs, envelope decays and the loop-driven timers below. Nothing in the loop waits for a sound; each pass moves the running effects on one step (`stimers`, `bass`).
+  - *Shot*: two tones a few Hz apart on channels 1 and 2 (a chorus beat) start high and fall (period × 1.6) and fade step by step over about 5 passes: a laser "pew".
+  - *Orb shot*: a crack of noise on channel 2 that darkens to a rumble, over a falling tone on channel 1 and a low thump on channel 3, all on one envelope decay (`ENVELOPE 2400,0`).
+  - *Catch*: a major chord (root, third, fifth) on the three channels, a different note for each colour, with an octave sparkle on top.
+  - *Colour change*: that colour's note with a fifth above it, then up a third.
+  - *Death (landing)*: noise crash with two clashing tones sliding down. *Death (wrong colour)*: a growl made by running the envelope as a 77 Hz sawtooth in the volume of two clashing tones, sliding down.
+  - *Level up*: a rising C major arpeggio on channel 1 with echoes one and two steps later on channels 2 and 3, then a ringing chord, played from the loop so play does not stop.
+  - *Title*: a short tune with the melody on channel 1, the same melody two steps later on channel 2 as an echo, and a bass on channel 3; it loops until SPACE.
+  - *Background*: a quiet bass line on channel 3 during play, one note every few frames, quicker at higher levels; it steps aside while an effect uses channel 3.
+  - *Game over*: six chords stepping down, then a low chord that rings out on a long decay.
+- **Speed.** Orbs fall by adding a per-level rate to a budget; each whole unit moves every orb one chunk. In Fuse 128K, with a test build that stops after 40 loop passes and no keys pressed, a pass took 294 frames against 281 for the previous version (about 7.4 against 7.0 frames, +5%). While the ship is moving it was 515 against 404 (about 12.9 against 10.1 frames), because moving the ship redraws its sprite each pass.
 
 ## Notes on OpticOS
 

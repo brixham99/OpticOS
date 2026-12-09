@@ -135,7 +135,7 @@ DEF PROC game
   SCREEN 2: BORDER 0: PAPER 0: CLS
   sc = 0: lives = 3: lv = 1: cnt = 0: hue = 0: sx = 24: py = 2: pm = 0
   nc = 0: nh = 0: nw = 0: nl = 0: sv = 0: sa = 0: bt = 0: bl = 0: sl = 0: sy = 0
-  t1 = 0: te = 0: tp = 0: tc = 0: jn = 0: jf = 0: cp = 100: tm = 0: bi = 0: bd = 16: na = 0: fb = 0: old$ = "     "
+  t1 = 0: te = 0: tp = 0: tc = 0: jn = 0: jf = 0: cp = 100: tm = 0: bi = 0: bd = 16: sq = 24: na = 0: fb = 0: old$ = "     "
   FOR i = 0 TO 2
     oa(i) = 0
   NEXT
@@ -249,7 +249,8 @@ DEF PROC stimers
     IF t1 = 0
       SOUND 1, 0, 0: SOUND 2, 0, 0
     ELSE
-      SOUND 1, 64, 16: SOUND 2, 97, 16
+      sq = sq * 1.6
+      SOUND 1, INT(sq), 14 - (6 - t1): SOUND 2, INT(sq) + 1, 14 - (6 - t1)
     ENDIF
   ENDIF
   IF te > 0
@@ -272,12 +273,13 @@ DEF PROC stimers
   IF jn > 0 AND FRAMES >= jf THEN jstep
 ENDPROC
 '
-' the shot: two close tones on channels 1 and 2 beat against each other and
-' follow a quick decay (ENVELOPE shape 0), then drop for a "pew"
+' the shot: two tones a few Hz apart on channels 1 and 2 beat against each
+' other while they fall (period x1.6 each pass) and fade step by step:
+' a laser "pew" with a chorus
 DEF PROC snd_shot
-  ENVELOPE 800, 0
-  SOUND 1, 40, 16: SOUND 2, 41, 16
-  t1 = 2: tm = 1
+  sq = 24
+  SOUND 1, 24, 14: SOUND 2, 25, 14
+  t1 = 6: tm = 1
 ENDPROC
 '
 ' an orb shot: a crack of noise that darkens to a rumble (channel 2) over a
@@ -328,7 +330,7 @@ ENDPROC
 ' bass line on channel 3: one note every few frames, quicker at higher levels
 DEF PROC bass
   bi = (bi + 1) MOD 8
-  IF jn + tp + tc + te = 0 THEN SOUND 3, bs(bi), 6
+  IF jn + tp + tc + te + t1 = 0 THEN SOUND 3, bs(bi), 5
   bf = FRAMES + bd
 ENDPROC
 '
@@ -380,7 +382,7 @@ DEF PROC spawn
       l = RND(8) - 1: ok2 = 1
       IF lo(l) THEN ok2 = 0
       IF bt > 0 AND bl = l THEN ok2 = 0
-      IF sa AND sl = l AND sy > 23 THEN ok2 = 0
+      IF sa AND ABS(l * 8 - sl) < 8 AND sy > 23 THEN ok2 = 0
     UNTIL ok2
     oa(i) = 1: ol(i) = l: lo(l) = i + 1: oy(i) = 32: oh(i) = RND(4) - 1
     ok(i) = 5 + i * 4 + oh(i): na = na + 1
