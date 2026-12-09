@@ -15,7 +15,7 @@ Coloured paint orbs rain down eight lanes. Your ship can be red, green, cyan or 
 
 | Key | Action |
 |---|---|
-| O / P | glide left / right: one chunk every 6 frames (120 ms) while held (a lane is 8 chunks) |
+| O / P | glide left / right: a new press moves one chunk; held, after 10 frames, 2 chunks every 6 frames (a lane is 8 chunks) |
 | Q / A | next / previous ship colour |
 | SPACE | fire |
 
@@ -38,7 +38,7 @@ Coloured paint orbs rain down eight lanes. Your ship can be red, green, cyan or 
 - **No attribute clash.** Sprites sit on bands of blue, cyan, magenta and green, with differently coloured lane markers on the ground and a rainbow rule under the score, and still show all their own colours. The sky palette changes each level.
 - **Sprite rules.** Orbs live in fixed lanes, so sprites never overlap each other; collisions are decided before drawing. A sprite is hidden before it is changed, and every sprite is hidden (highest number first) before SCREEN 1 is used for the title and game-over screens or CLS is called.
 - **HUD.** PRINT in SCREEN 2 would switch the display to text, so the score (seven-segment digits), level and lives are drawn with BOX and PLOT, redrawing only digits that changed.
-- **Ship movement.** The ship is a SCREEN 2 sprite, and sprites move in whole chunks, so the ship glides one chunk at a time (`sx`, 0–56) instead of jumping a lane (8 chunks). While O or P is held it steps one chunk every 6 frames, so its speed does not depend on how long a loop pass takes. The orbs still live in the eight lanes: the ship and the shot are tested against the lanes their sprite covers (`lo()` lane table, `touch`/`shothit`), so catching and shooting work between lanes. No machine code was needed.
+- **Ship movement.** The ship is a SCREEN 2 sprite, and sprites move in whole chunks, so the ship glides one chunk at a time (`sx`, 0–56) instead of jumping a lane (8 chunks). A new press of O or P moves it one chunk, so a tap is precise; while the key is held, after 10 frames, it moves 2 chunks every 6 frames. The speed does not depend on how long a loop pass takes. The orbs still live in the eight lanes: the ship and the shot are tested against the lanes their sprite covers (`lo()` lane table, `touch`/`shothit`), so catching and shooting work between lanes. No machine code was needed.
 - **Sound.** All effects are AY: chords and harmonies on the three channels, detuned pairs, envelope decays and the loop-driven timers below. Nothing in the loop waits for a sound; the running effects are moved on one step every 8 frames (`timers`, bass inline in the loop).
   - *Shot*: two tones a few Hz apart on channels 1 and 2 (a chorus beat) start high and fall (period × 1.6) and fade step by step over about 5 passes: a laser "pew".
   - *Orb shot*: a crack of noise on channel 2 that darkens to a rumble, over a falling tone on channel 1 and a low thump on channel 3, all on one envelope decay (`ENVELOPE 2400,0`).
@@ -49,7 +49,19 @@ Coloured paint orbs rain down eight lanes. Your ship can be red, green, cyan or 
   - *Title*: a short tune with the melody on channel 1, the same melody two steps later on channel 2 as an echo, and a bass on channel 3; it loops until SPACE.
   - *Background*: a quiet bass line on channel 3 during play, one note every few frames, quicker at higher levels; it steps aside while an effect uses channel 3.
   - *Game over*: six chords stepping down, then a low chord that rings out on a long decay.
-- **Speed.** The loop is paced by `FRAMES`, not by passes: the ship steps a chunk every 6 frames, the shot rises 3 chunks every 7, an orb falls a chunk every `90 DIV (5 + level)` frames, new orbs come after a random wait of up to about `18 / pr` frames, and the sound timers tick every 8 frames. A pass with nothing due only reads the keys and a few frame comparisons, so it is short (about 3.5 frames) and keys are read often. Other savings: `fall` has the three orbs unrolled and only calls `drop` for an orb near the ship or the ground; `touch` and `shothit` test the two lanes the sprite covers without a PROC call each; the score is worked out with `DIV`/`MOD` instead of `STR$`; losing a life clears one heart instead of redrawing the strip; `bass` and `stimers` are gone as separate PROCs; and the hot PROCs are placed first in the program, because PROC lookup is a linear search in program order.
+- **Speed.** The loop is paced by `FRAMES`, not by passes. When a pass takes longer than a step interval, the steps that came due are run in that pass (catch-up), at most a few: 3 ship steps, 4 shot steps, 4 orb steps, 3 sound-timer steps. A step that is still overdue after that is dropped, so a stall (a lost life) does not make everything jump afterwards.
+
+  | | before | now |
+  |---|---|---|
+  | ship | 1 chunk every 6 frames while held | a new press: 1 chunk; held, after 10 frames: 2 chunks every 6 frames (1 chunk per 3 frames) |
+  | shot | 3 chunks every 7 frames | 3 chunks every 4 frames |
+  | orbs, level 1 | 1 chunk every 15 frames (about 6.6 s to reach the ship) | 1 chunk every 9 frames (about 4 s) |
+  | orbs, per level | `90 DIV (5 + level)`: 15, 12, 11, 10, 9 … | `11 - 2 * level`, at least 3: 9, 7, 5, 3, 3 … |
+  | new orbs | wait of 1 to `18 / pr` frames (level 1: 1–180) | wait of 1 to `130 - 20 * level` frames, at least 30 (level 1: 1–110) |
+  | sound timers | one step every 8 frames | unchanged, now caught up too |
+
+  The shot's hit test covers the whole distance it rose in a step (`sy0` to `sy`), so an orb cannot be jumped over. The ship is 8 chunks wide, so a 2-chunk step cannot jump over an orb's lane.
+
   Frames per loop pass in Fuse 128K (test build, 500 passes, time lost in the death and level-up pauses taken out):
 
   | | before | after |

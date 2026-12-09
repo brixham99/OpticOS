@@ -3,7 +3,7 @@
 ' Paint orbs rain down eight lanes.  Change your ship to an orb's colour
 ' and catch it (50 x level), or shoot it (10 x level).  An orb that lands,
 ' or one of the wrong colour that hits you, costs a life.
-' Keys: O left, P right (the ship glides one chunk every 6 frames), Q / A change colour, SPACE fire.
+' Keys: O left, P right (a tap moves one chunk; held, 2 chunks every 6 frames), Q / A change colour, SPACE fire.
 ' Sprites: 0-3 ship (one per colour), 4 shot, 5-16 orbs (3 x 4 colours),
 ' 17 burst.  18 sprites above RAMTOP: CLEAR 65367 - 128 * 18.
 CLEAR 63063
@@ -20,15 +20,16 @@ UNTIL FALSE
 '
 ' ---- the game ----
 ' Each pass of the loop reads the keys and runs whatever is due.  Everything is
-' paced by FRAMES, not by passes: the ship steps a chunk every 6 frames, the shot
-' rises 3 chunks every 7, the orbs fall a chunk every 90 DIV (5 + level) frames and
-' the sound timers tick every 8.  A pass with nothing due is short (about a frame
+' paced by FRAMES, not by passes: a new press moves the ship one chunk and while held
+' it moves 2 chunks every 6 frames, the shot rises 3 chunks every 4, the orbs fall a
+' chunk every 11 - 2 * level frames (at least 3) and the sound timers tick every 8.
+' A long pass catches up the steps that came due, a few at most.  A pass with nothing due is short (about a frame
 ' and a half), so keys are read often.  Hot PROCs come first: PROC lookup is a
 ' linear search in program order.
 DEF PROC game
   LOCAL i, k, mv, qk
   SCREEN 2: BORDER 0: PAPER 0: CLS
-  sc = 0: lives = 3: lv = 1: cnt = 0: hue = 0: sx = 24: py = 2: la = 3: lb = 8
+  sc = 0: lives = 3: lv = 1: cnt = 0: hue = 0: sx = 24: py = 2: la = 3: lb = 8: pm = 0
   nc = 0: nh = 0: nw = 0: nl = 0: sv = 0: sa = 0: bt = 0: bl = 0: sl = 0: sy = 0: s1 = 0: s2 = 8
   t1 = 0: te = 0: tp = 0: tc = 0: jn = 0: jf = 0: cp = 100: tm = 0: bi = 0: bd = 16: sq = 24: na = 0
   FOR i = 0 TO 2
@@ -44,19 +45,57 @@ DEF PROC game
   rearm
   nf = 0: tf = 0: bf = FRAMES + 16
   REPEAT
-    ' O and P glide the ship one chunk every 6 frames; Q and A change colour once a press
+    ' O and P: a new press moves the ship one chunk; while held, after a short delay,
+    ' it moves 2 chunks every 6 frames.  Steps that came due during a long pass are
+    ' caught up, at most 3 steps a pass
     mv = KEY("o") - KEY("p")
-    IF mv THEN IF FRAMES >= mf THEN steer mv: mf = FRAMES + 6
+    IF mv
+      IF mv <> pm
+        steer mv: mf = FRAMES + 10: pm = mv
+      ELSEIF FRAMES >= mf
+        rp = 0
+        REPEAT
+          steer 2 * mv: mf = mf + 6: rp = rp + 1
+        UNTIL FRAMES < mf OR rp = 3
+        IF FRAMES >= mf THEN mf = FRAMES
+      ENDIF
+    ELSE
+      pm = 0
+    ENDIF
     k = -KEY("q") - 3 * KEY("a")
     IF k <> qk THEN qk = k: IF k THEN paint k
     IF sa
-      IF FRAMES >= nf THEN rise
+      rp = 0
+      REPEAT
+        IF FRAMES < nf OR sa = 0 THEN EXIT REPEAT
+        rise: nf = nf + 4: rp = rp + 1
+      UNTIL rp = 4
+      IF FRAMES >= nf THEN nf = FRAMES
     ELSE
       IF KEY(" ") THEN fire
     ENDIF
-    IF na THEN IF FRAMES >= fq THEN fall
-    IF na < mx THEN IF FRAMES >= sf THEN spawn
-    IF tm THEN IF FRAMES >= tf THEN timers
+    IF na
+      IF FRAMES >= fq
+      rp = 0
+      REPEAT
+        IF FRAMES < fq OR na = 0 THEN EXIT REPEAT
+        fall: fq = fq + og: rp = rp + 1
+      UNTIL rp = 4
+      IF FRAMES >= fq THEN fq = FRAMES
+      ENDIF
+    ENDIF
+    IF na < mx THEN IF FRAMES >= sf THEN spawn: IF FRAMES >= sf THEN sf = FRAMES + 1
+    IF tm
+      IF FRAMES >= tf
+      rp = 0
+      REPEAT
+        IF FRAMES < tf OR tm = 0 THEN EXIT REPEAT
+        timers: IF jn > 0 THEN tf = jf ELSE tf = tf + 8
+        rp = rp + 1
+      UNTIL rp = 3
+      IF FRAMES >= tf THEN tf = FRAMES
+      ENDIF
+    ENDIF
     IF FRAMES >= bf
       bi = (bi + 1) AND 7
       IF jn + tp + tc + te + t1 = 0 THEN SOUND 3, bs(bi), 5
@@ -96,7 +135,6 @@ ENDPROC
 '
 ' each whole unit of the budget moves every orb down a chunk; one may hit the ship, the ground or the shot
 DEF PROC fall
-  fq = FRAMES + og
   IF oa(0)
     fy = oy(0) - 1
     IF fy > 9
@@ -152,7 +190,7 @@ ENDPROC
 '
 ' the shot rises three chunks a pass
 DEF PROC rise
-  nf = FRAMES + 7
+  sy0 = sy
   sy = sy + 3
   IF sy > 39
     SPRITE 4: sa = 0
@@ -164,7 +202,7 @@ ENDPROC
 '
 DEF PROC fire
   IF bt > 0 THEN SPRITE 17: bt = 0
-  sa = 1: sl = sx: sy = py + 8: nf = FRAMES + 7
+  sa = 1: sl = sx: sy = py + 8: sy0 = sy: nf = FRAMES + 4
   s1 = sl >> 3: s2 = 8
   IF sl > s1 * 8 THEN s2 = s1 + 1
   sq = 24
@@ -177,9 +215,9 @@ ENDPROC
 ' the shot meets an orb in the lanes its sprite covers
 DEF PROC shothit
   jq = lo(s1)
-  IF jq THEN IF ABS(oy(jq - 1) - sy) < 8 THEN boom jq - 1
+  IF jq THEN IF oy(jq - 1) > sy0 - 8 AND oy(jq - 1) < sy + 8 THEN boom jq - 1
   jq = lo(s2)
-  IF jq AND sa THEN IF ABS(oy(jq - 1) - sy) < 8 THEN boom jq - 1
+  IF jq AND sa THEN IF oy(jq - 1) > sy0 - 8 AND oy(jq - 1) < sy + 8 THEN boom jq - 1
 ENDPROC
 '
 DEF PROC boom(i)
@@ -212,7 +250,6 @@ DEF PROC gone(i)
 ENDPROC
 '
 DEF PROC timers
-  tf = FRAMES + 8
   IF jn > 0
     IF FRAMES >= jf THEN jstep
     IF jn > 0 THEN tf = jf
@@ -424,15 +461,15 @@ ENDPROC
 '
 ' level settings: how fast the orbs fall, how many at once, how often new ones come
 DEF PROC speed
-  ri = 5 + lv
-  IF ri > 10 THEN ri = 10
-  og = 90 DIV ri
+  og = 11 - 2 * lv
+  IF og < 3 THEN og = 3
   bd = 16 - 2 * lv
   IF bd < 8 THEN bd = 8
   mx = 1 + INT((lv + 1) / 2)
   IF mx > 3 THEN mx = 3
   pr = 0.08 + 0.02 * lv
-  sn = INT(18 / pr)
+  sn = 130 - 20 * lv
+  IF sn < 30 THEN sn = 30
 ENDPROC
 '
 ' ---- score, level and lives in the top strip ----
