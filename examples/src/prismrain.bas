@@ -3,7 +3,7 @@
 ' Paint orbs rain down eight lanes.  Change your ship to an orb's colour
 ' and catch it (50 x level), or shoot it (10 x level).  An orb that lands,
 ' or one of the wrong colour that hits you, costs a life.
-' Keys: O left, P right, Q / A change colour, SPACE fire.
+' Keys: O left, P right (the ship glides), Q / A change colour, SPACE fire.
 ' Sprites: 0-3 ship (one per colour), 4 shot, 5-16 orbs (3 x 4 colours),
 ' 17 burst.  18 sprites above RAMTOP: CLEAR 65367 - 128 * 18.
 CLEAR 63063
@@ -23,7 +23,7 @@ ENDPROC
 DEF PROC setup
   LOCAL h, i
   a0 = DPEEK 23730 + 1
-  DIM hc(3), cl(9), sg(9), ol(2), oy(2), oh(2), oa(2), ok(2), lo(7), pl$(3)
+  DIM hc(3), cl(9), sg(9), ol(2), oy(2), oh(2), oa(2), ok(2), lo(7), pl$(3), hp(3), bs(7), jm(6), tm1(15), tb(15), ov(17)
   hc(0) = 2: hc(1) = 4: hc(2) = 5: hc(3) = 6
   cl(1) = 16: cl(4) = 15: cl(5) = 14: cl(6) = 10: cl(7) = 11: cl(8) = 13: cl(9) = 0
   RESTORE segdata
@@ -34,6 +34,12 @@ DEF PROC setup
   FOR i = 0 TO 3
     READ pl$(i)
   NEXT
+  RESTORE hpdata: FOR i = 0 TO 3: READ hp(i): NEXT
+  RESTORE bsdata: FOR i = 0 TO 7: READ bs(i): NEXT
+  RESTORE jmdata: FOR i = 0 TO 6: READ jm(i): NEXT
+  RESTORE tunedata: FOR i = 0 TO 15: READ tm1(i): NEXT
+  FOR i = 0 TO 15: READ tb(i): NEXT
+  RESTORE overdata: FOR i = 0 TO 17: READ ov(i): NEXT
   SCREEN 1: BORDER 0: PAPER 0: INK 6: BRIGHT 1: CLS
   PRINT AT 11, 6; "Mixing the paints...";
   FOR h = 0 TO 3
@@ -86,14 +92,10 @@ DEF PROC title
   PRINT AT 20, 3; "you lose a life (3 lives)";
   INK 3: PRINT AT 21, 3; "High score "; hi;
   bars 23
-  jingle
   INK 7: PRINT AT 22, 5; "Press SPACE to start";
   REPEAT
   UNTIL NOT KEY(" ")
-  REPEAT
-    INK RND(7): PRINT AT 22, 5; "Press SPACE to start";
-    WAIT 4
-  UNTIL KEY(" ")
+  tune
 ENDPROC
 '
 DEF PROC bars(r)
@@ -105,14 +107,22 @@ DEF PROC bars(r)
   PAPER 0
 ENDPROC
 '
-DEF PROC jingle
-  LOCAL i, p
-  RESTORE jingdata
-  FOR i = 1 TO 6
-    READ p
-    SOUND 1, p, 13: SOUND 2, p * 2, 9
-    WAIT 6
-  NEXT
+' title tune: melody on channel 1, the same melody two steps later on
+' channel 2 as an echo, and a bass line on channel 3.  It loops until SPACE.
+DEF PROC tune
+  LOCAL i, j, go
+  go = 0
+  REPEAT
+    FOR i = 0 TO 15
+      SOUND 1, tm1(i), 13
+      j = (i + 14) MOD 16
+      SOUND 2, tm1(j), 6
+      SOUND 3, tb(i), 8
+      INK 1 + (i MOD 6): PRINT AT 22, 5; "Press SPACE to start";
+      WAIT 7
+      IF KEY(" ") THEN go = 1: EXIT FOR
+    NEXT
+  UNTIL go
   SOUND
 ENDPROC
 '
@@ -123,9 +133,9 @@ ENDPROC
 DEF PROC game
   LOCAL i, k, mv, qk
   SCREEN 2: BORDER 0: PAPER 0: CLS
-  sc = 0: lives = 3: lv = 1: cnt = 0: hue = 0: pn = 3: py = 2
+  sc = 0: lives = 3: lv = 1: cnt = 0: hue = 0: sx = 24: py = 2: pm = 0
   nc = 0: nh = 0: nw = 0: nl = 0: sv = 0: sa = 0: bt = 0: bl = 0: sl = 0: sy = 0
-  t1 = 0: t3 = 0: tm = 0: na = 0: fb = 0: fo = 0: old$ = "     "
+  t1 = 0: te = 0: tp = 0: tc = 0: jn = 0: jf = 0: cp = 100: tm = 0: bi = 0: bd = 16: na = 0: fb = 0: old$ = "     "
   FOR i = 0 TO 2
     oa(i) = 0
   NEXT
@@ -135,12 +145,16 @@ DEF PROC game
   scene
   hud
   ship
-  f0 = FRAMES: lp = 0
+  f0 = FRAMES: lp = 0: bf = f0 + 16
   REPEAT
     lp = lp + 1
-    ' O and P move a lane a pass; Q and A change colour once a press
+    ' O and P glide the ship 1 chunk on a tap, then 2 chunks a pass while held;
+    ' Q and A change colour once a press
     mv = KEY("o") - KEY("p")
-    IF mv THEN steer mv
+    IF mv
+      IF mv = pm THEN steer 2 * mv ELSE steer mv
+    ENDIF
+    pm = mv
     k = -KEY("q") - 3 * KEY("a")
     IF k <> qk THEN qk = k: IF k THEN paint k
     IF KEY(" ") AND sa = 0 THEN fire
@@ -149,6 +163,7 @@ DEF PROC game
     IF fb >= 1 THEN fall
     IF na < mx AND RND < pr THEN spawn
     IF tm THEN timers
+    IF FRAMES >= bf THEN bass
   UNTIL lives = 0
   fr = FRAMES - f0
   hideall
@@ -156,9 +171,14 @@ DEF PROC game
 ENDPROC
 '
 DEF PROC steer(d)
-  IF pn + d >= 0 AND pn + d <= 7
-    pn = pn + d
-    IF bt > 0 AND bl = pn THEN SPRITE 17: bt = 0
+  LOCAL nx
+  nx = sx + d
+  IF nx < 0 THEN nx = 0
+  IF nx > 56 THEN nx = 56
+  IF nx <> sx
+    ' the burst is drawn over the ship's place, so it goes first
+    IF bt > 0 AND (ABS(bl * 8 - sx) < 8 OR ABS(bl * 8 - nx) < 8) THEN SPRITE 17: bt = 0
+    sx = nx
     touch
     IF lives > 0 THEN ship
   ENDIF
@@ -166,15 +186,15 @@ ENDPROC
 '
 DEF PROC paint(k)
   SPRITE hue: sv = 0: hue = (hue + k) MOD 4: ship
-  SOUND 3, 40 + 20 * hue, 10: t3 = 2: tm = 1
+  snd_paint
 ENDPROC
 '
 DEF PROC fire
   IF bt > 0 THEN SPRITE 17: bt = 0
-  sa = 1: sl = pn: sy = py + 8
-  SOUND 1, 30, 13: t1 = 5: tm = 1
+  sa = 1: sl = sx: sy = py + 8
+  snd_shot
   shothit
-  IF sa THEN SPRITE 4, sl * 8, sy
+  IF sa THEN SPRITE 4, sl, sy
 ENDPROC
 '
 ' the shot rises three chunks a pass
@@ -184,7 +204,7 @@ DEF PROC rise
     SPRITE 4: sa = 0
   ELSE
     shothit
-    IF sa THEN SPRITE 4, sl * 8, sy
+    IF sa THEN SPRITE 4, sl, sy
   ENDIF
 ENDPROC
 '
@@ -200,12 +220,12 @@ ENDPROC
 DEF PROC drop(i)
   LOCAL ny
   ny = oy(i) - 1
-  IF ol(i) = pn AND ny < py + 8
+  IF ny < py + 8 AND ABS(ol(i) * 8 - sx) < 8
     oy(i) = ny: hit i
   ELSEIF ny < 2
     gone i: nl = nl + 1
-    lose
-  ELSEIF sa AND ol(i) = sl AND ABS(ny - sy) < 8
+    lose 0
+  ELSEIF sa AND ABS(ol(i) * 8 - sl) < 8 AND ABS(ny - sy) < 8
     oy(i) = ny: boom i
   ELSE
     oy(i) = ny: SPRITE ok(i), ol(i) * 8, ny
@@ -217,21 +237,132 @@ DEF PROC timers
     bt = bt - 1
     IF bt = 0 THEN SPRITE 17
   ENDIF
+  stimers
+  IF bt + t1 + te + tp + tc + jn = 0 THEN tm = 0
+ENDPROC
+'
+' sounds that go on after the statement that started them: each pass of the
+' game loop moves them on one step, so playing never waits for them
+DEF PROC stimers
   IF t1 > 0
     t1 = t1 - 1
-    IF t1 = 0 THEN SOUND 1, 0, 0 ELSE SOUND 1, 30 + (5 - t1) * 25, 13 - t1
+    IF t1 = 0
+      SOUND 1, 0, 0: SOUND 2, 0, 0
+    ELSE
+      SOUND 1, 64, 16: SOUND 2, 97, 16
+    ENDIF
   ENDIF
-  IF t3 > 0
-    t3 = t3 - 1
-    IF t3 = 0 THEN SOUND 3, 0, 0
+  IF te > 0
+    te = te - 1
+    IF te = 2 THEN NOISE 2, 14, 16: SOUND 1, 640, 16: SOUND 3, 1500, 16
+    IF te = 1 THEN NOISE 2, 27, 16: SOUND 1, 900, 16: SOUND 3, 2100, 16
+    IF te = 0 THEN SOUND 1, 0, 0: SOUND 3, 0, 0: NOISE 2, 0, 0
   ENDIF
-  IF bt + t1 + t3 = 0 THEN tm = 0
+  IF tp > 0
+    tp = tp - 1
+    IF tp = 2 THEN SOUND 1, INT(cp / 2), 16
+    IF tp = 1 THEN SOUND 2, INT(cp * 0.4), 16
+    IF tp = 0 THEN SOUND 1, 0, 0: SOUND 2, 0, 0: SOUND 3, 0, 0
+  ENDIF
+  IF tc > 0
+    tc = tc - 1
+    IF tc = 1 THEN SOUND 2, INT(cp * 0.8), 8: SOUND 3, INT(cp * 0.53), 8
+    IF tc = 0 THEN SOUND 2, 0, 0: SOUND 3, 0, 0
+  ENDIF
+  IF jn > 0 AND FRAMES >= jf THEN jstep
+ENDPROC
+'
+' the shot: two close tones on channels 1 and 2 beat against each other and
+' follow a quick decay (ENVELOPE shape 0), then drop for a "pew"
+DEF PROC snd_shot
+  ENVELOPE 800, 0
+  SOUND 1, 40, 16: SOUND 2, 41, 16
+  t1 = 2: tm = 1
+ENDPROC
+'
+' an orb shot: a crack of noise that darkens to a rumble (channel 2) over a
+' falling tone (channel 1) and a low thump (channel 3), all on one decay
+DEF PROC snd_boom
+  ENVELOPE 2400, 0
+  NOISE 2, 4, 16: SOUND 1, 420, 16: SOUND 3, 1000, 16
+  t1 = 0: te = 3: tm = 1
+ENDPROC
+'
+' an orb caught: a major chord on the three channels (root, third, fifth),
+' a different note for each colour, with an octave sparkle on top
+DEF PROC snd_catch(h)
+  cp = INT(hp(h) / 2)
+  ENVELOPE 2600, 0
+  SOUND 1, cp, 16: SOUND 2, INT(cp * 0.8), 16: SOUND 3, INT(cp * 0.67), 16
+  tp = 3: tm = 1
+ENDPROC
+'
+' a colour change: that colour's note and a fifth above it, then up a third
+DEF PROC snd_paint
+  cp = hp(hue)
+  SOUND 2, cp, 8: SOUND 3, INT(cp * 0.67), 8
+  tc = 2: tm = 1
+ENDPROC
+'
+' a landing or a wrong colour costs a life: k = 0 noise crash with two
+' clashing tones sliding down, k = 1 a growl (the envelope as a 77 Hz saw
+' wave in the volume of two clashing tones) sliding down
+DEF PROC snd_lose(k)
+  LOCAL i, p
+  t1 = 0: te = 0: tp = 0: tc = 0: jn = 0: tm = 0
+  IF k
+    ENVELOPE 90, 8
+    SOUND 1, 380, 16: SOUND 3, 401, 16
+  ELSE
+    NOISE 2, 6, 16: ENVELOPE 6000, 0
+  ENDIF
+  FOR i = 1 TO 12
+    p = 200 + 45 * i
+    IF k THEN SOUND 1, 380 + 40 * i, 16: SOUND 3, 401 + 43 * i, 16 ELSE SOUND 1, p, 14: SOUND 3, INT(p * 1.06), 11
+    BORDER 2 * (i MOD 2)
+    WAIT 2
+  NEXT
+  SOUND: BORDER 0
+ENDPROC
+'
+' bass line on channel 3: one note every few frames, quicker at higher levels
+DEF PROC bass
+  bi = (bi + 1) MOD 8
+  IF jn + tp + tc + te = 0 THEN SOUND 3, bs(bi), 6
+  bf = FRAMES + bd
+ENDPROC
+'
+' level-up jingle, played from the loop: a rising C major arpeggio on channel 1
+' with echoes one and two steps later on channels 2 and 3, then a ringing chord
+DEF PROC snd_level
+  jn = 1: jf = FRAMES: tm = 1
+ENDPROC
+'
+DEF PROC jstep
+  LOCAL s
+  s = jn - 1
+  IF s <= 6
+    SOUND 1, jm(s), 14
+  ELSE
+    SOUND 1, 0, 0
+  ENDIF
+  IF s >= 1 AND s <= 7 THEN SOUND 2, jm(s - 1), 9
+  IF s >= 2 AND s <= 8 THEN SOUND 3, jm(s - 2), 5
+  BORDER hc(s MOD 4)
+  IF s = 9
+    ENVELOPE 4000, 0
+    SOUND 1, 212, 16: SOUND 2, 168, 16: SOUND 3, 141, 16
+  ENDIF
+  IF s = 14 THEN SOUND: BORDER 0: jn = -1
+  jn = jn + 1: jf = jf + 7
 ENDPROC
 '
 ' level settings: how fast the orbs fall, how many at once, how often new ones come
 DEF PROC speed
   rate = 0.5 + 0.1 * lv
   IF rate > 1 THEN rate = 1
+  bd = 16 - 2 * lv
+  IF bd < 8 THEN bd = 8
   mx = 1 + INT((lv + 1) / 2)
   IF mx > 3 THEN mx = 3
   pr = 0.08 + 0.02 * lv
@@ -262,10 +393,17 @@ DEF PROC gone(i)
   SPRITE ok(i): oa(i) = 0: lo(ol(i)) = 0: na = na - 1
 ENDPROC
 '
-' an orb reaches the ship in its lane (before it is drawn over it)
+' an orb reaches the ship in the lanes its sprite covers (before it is drawn over it)
 DEF PROC touch
+  LOCAL l
+  l = INT(sx / 8)
+  contact l
+  IF sx > l * 8 THEN contact l + 1
+ENDPROC
+'
+DEF PROC contact(l)
   LOCAL j
-  j = lo(pn)
+  j = lo(l)
   IF j
     IF oy(j - 1) < py + 8 THEN hit j - 1
   ENDIF
@@ -275,19 +413,26 @@ DEF PROC hit(i)
   gone i
   IF oh(i) = hue
     sc = sc + 50 * lv: nc = nc + 1
-    SOUND 3, 142, 13: WAIT 2: SOUND 3, 113, 13: WAIT 2: SOUND 3, 95, 13: t3 = 3: tm = 1
+    snd_catch hue
     score
     tally
   ELSE
     nw = nw + 1
-    lose
+    lose 1
   ENDIF
 ENDPROC
 '
-' the shot meets an orb in its lane
+' the shot meets an orb in the lanes its sprite covers
 DEF PROC shothit
+  LOCAL l
+  l = INT(sl / 8)
+  shotlane l
+  IF sa AND sl > l * 8 THEN shotlane l + 1
+ENDPROC
+'
+DEF PROC shotlane(l)
   LOCAL j
-  j = lo(sl)
+  j = lo(l)
   IF j
     IF ABS(oy(j - 1) - sy) < 8 THEN boom j - 1
   ENDIF
@@ -298,7 +443,7 @@ DEF PROC boom(i)
   IF sa THEN SPRITE 4: sa = 0
   bl = ol(i): bt = 3: tm = 1
   SPRITE 17, bl * 8, INT(oy(i))
-  NOISE 2, 12, 16: ENVELOPE 1500, 0
+  snd_boom
   sc = sc + 10 * lv: nh = nh + 1
   score
   tally
@@ -310,33 +455,17 @@ DEF PROC tally
 ENDPROC
 '
 DEF PROC levelup
-  LOCAL i
   cnt = 0: lv = lv + 1
   hideall
-  RESTORE updata
-  FOR i = 1 TO 5
-    READ p
-    SOUND 1, p, 14: SOUND 3, p / 2, 10
-    BORDER hc(i MOD 4)
-    WAIT 4
-  NEXT
-  SOUND: BORDER 0
   scene
   hud
   ship
+  snd_level
 ENDPROC
 '
-DEF PROC lose
-  LOCAL i
+DEF PROC lose(k)
   hideall
-  t1 = 0: t3 = 0: tm = 0
-  NOISE 2, 25, 16: ENVELOPE 6000, 0
-  FOR i = 1 TO 12
-    SOUND 1, 200 + 60 * i, 14
-    BORDER 2 * (i MOD 2)
-    WAIT 2
-  NEXT
-  SOUND: BORDER 0
+  snd_lose k
   lives = lives - 1
   hud
   IF lives > 0
@@ -358,7 +487,7 @@ DEF PROC hideall
 ENDPROC
 '
 DEF PROC ship
-  SPRITE hue, pn * 8, py: sv = 1
+  SPRITE hue, sx, py: sv = 1
 ENDPROC
 '
 ' ---- the picture: bands of colour (a new palette each level), stars, ground ----
@@ -443,12 +572,26 @@ DEF PROC gameover
   IF sc >= hi AND sc > 0 THEN INK 6: PRINT AT 18, 8; "A new high score!";
   INK 7: PRINT AT 20, 4; "Optica Technology Design";
   bars 23
-  NOISE 2, 31, 16: ENVELOPE 9000, 0: SOUND 1, 1200, 12: WAIT 20: SOUND 1, 1600, 10: WAIT 30: SOUND
+  fanfare
   INK 7: PRINT AT 22, 6; "SPACE to play again";
   REPEAT
   UNTIL NOT KEY(" ")
   REPEAT
   UNTIL KEY(" ")
+ENDPROC
+'
+' game-over fanfare: six minor-ish chords stepping down, then a low chord that
+' rings out on a long decay
+DEF PROC fanfare
+  LOCAL i
+  FOR i = 0 TO 5
+    SOUND 1, ov(3 * i), 13: SOUND 2, ov(3 * i + 1), 10: SOUND 3, ov(3 * i + 2), 8
+    WAIT 9
+  NEXT
+  ENVELOPE 9000, 0
+  SOUND 1, 504, 16: SOUND 2, 672, 16: SOUND 3, 1008, 16
+  WAIT 70
+  SOUND
 ENDPROC
 '
 ' ---- data ----
@@ -477,9 +620,21 @@ DEF PROC stardata
 DATA 5, 39, 15, 13, 36, 14, 22, 37, 13, 30, 35, 15, 41, 38, 14, 50, 36, 15
 DATA 58, 34, 13, 9, 30, 15, 36, 28, 14, 46, 31, 13, 26, 24, 15, 55, 26, 14
 ENDPROC
-DEF PROC jingdata
-DATA 254, 190, 151, 127, 151, 95
+' sound data: a note for each colour (period), the bass line, the level-up
+' arpeggio, the title tune (melody then bass; 0 = rest) and the game-over chords
+DEF PROC hpdata
+DATA 254, 190, 151, 127
 ENDPROC
-DEF PROC updata
-DATA 190, 151, 127, 95, 63
+DEF PROC bsdata
+DATA 1008, 1008, 846, 1008, 1008, 672, 846, 1131
+ENDPROC
+DEF PROC jmdata
+DATA 424, 336, 283, 212, 168, 141, 106
+ENDPROC
+DEF PROC tunedata
+DATA 252, 0, 212, 252, 189, 0, 168, 0, 141, 168, 189, 212, 168, 189, 252, 0
+DATA 1008, 0, 1008, 1008, 754, 0, 754, 754, 846, 0, 846, 846, 672, 0, 672, 0
+ENDPROC
+DEF PROC overdata
+DATA 168, 212, 252, 189, 252, 283, 212, 283, 336, 252, 336, 423, 283, 377, 566, 336, 423, 672
 ENDPROC
