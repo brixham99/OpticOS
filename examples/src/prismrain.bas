@@ -8,12 +8,41 @@
 ' 17 burst.  18 sprites above RAMTOP: CLEAR 65367 - 128 * 18.
 CLEAR 63063
 hi = 0
+probe
+IF nok THEN norom: END
 setup
 REPEAT
 title
 game
 gameover
 UNTIL FALSE
+'
+' SOUND, NOISE, ENVELOPE and SPRITE come from the say128-remodel 128K
+' extension ROM.  On an older extension ROM (v1.1 release) SOUND is "No such
+' PROC or FN", so test it once, caught by TRY, before anything else.
+DEF PROC probe
+  nok = 0
+  TRY
+    SOUND
+  CATCH
+    nok = 1
+  ENDTRY
+ENDPROC
+'
+DEF PROC norom
+  SCREEN 1: BORDER 0: PAPER 0: CLS
+  INK 6: BRIGHT 1: PRINT AT 4, 8; "P R I S M   R A I N";
+  INK 7: PRINT AT 6, 4; "Optica Technology Design";
+  INK 2: PRINT AT 9, 0; "This game needs the say128-";
+  PRINT AT 10, 0; "remodel OpticOS 128 ROMs, which";
+  PRINT AT 11, 0; "add the SOUND, NOISE, ENVELOPE";
+  PRINT AT 12, 0; "and SPRITE commands.";
+  INK 5: PRINT AT 15, 0; "This ROM does not have them.";
+  PRINT AT 16, 0; "It is older, like the v1.1";
+  PRINT AT 17, 0; "release ROMs.";
+  INK 7: PRINT AT 20, 0; "Use the say128-remodel ROMs,";
+  PRINT AT 21, 0; "then load this tape again.";
+ENDPROC
 '
 DEF PROC start
   RUN

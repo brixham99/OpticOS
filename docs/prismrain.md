@@ -3,6 +3,7 @@
 An original arcade game for OpticBASIC on OpticOS 128, written to show off SCREEN 2 chunky sprites, the lessened colour clash and the SOUND, NOISE and ENVELOPE commands.
 
 - Tape: `examples/prismrain.tap` (and `.tzx`). `LOAD ""` on a 128K machine with the OpticOS and extension ROMs; it starts by itself (`SAVE "prismrain" AUTO start`).
+- **ROMs:** the 128K `say128-remodel` ROMs (`build/opticos.rom` and `build/opticos128ext.rom` of that branch). They add `SOUND`, `NOISE`, `ENVELOPE` and `SPRITE`. The v1.1 release ROMs do not have them: on those the game stops before the title tune with "No such PROC or FN". The game tests for `SOUND` at start-up (one `TRY`) and, if it is missing, shows a message saying which ROMs it needs instead of failing.
 - Source: `examples/src/prismrain.bas` (no line numbers, about 12.5 KB). Rebuild the tape with `python3 examples/mktape_prismrain.py`.
 - Brand: Optica Technology Design.
 
