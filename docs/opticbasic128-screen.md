@@ -8,7 +8,7 @@ OpticOS itself (ROM slot 0, `build/opticos.rom`) gains only small hooks.
 
 | ROM | Before | After |
 |---|---|---|
-| OpticOS (slot 0), main v1.1 | 102 bytes free | – |
+| OpticOS (slot 0), main v1.2 | 93 bytes free (102 in v1.1) | – |
 | OpticOS (slot 0), opticos128-say branch | 113 | 81 (32 bytes of hooks, below) |
 | Merged 128K extension ROM (`opticos128ext.rom`) | 1,204 bytes free | SAY, SCREEN, UDGs and G-mode |
 | Screen extension ROM (new) | – | code $1000–$14B3 plus tables at $3E00/$3F00: 10,813 bytes free |

@@ -9,7 +9,7 @@
 **OpticOS** is a new operating environment and BASIC, **OpticBASIC**, for the Sinclair ZX Spectrum. It comes in two editions that share the same 16,384-byte main ROM:
 
 - The **48K edition** is a drop-in replacement for the Sinclair 16K ROM. OpticBASIC has no line numbers: you write named procedures and functions with a Sinclair-style line editor, on a 64-column display that uses a condensed 4-pixel font.
-- The **128K edition** uses that same main ROM in slot 0, plus an **extension ROM in slot 1**. It adds `SCREEN 0`–`3` (including 32-column hi-res text with a new 8×8 font), chunky and attribute graphics, `PLOT`/`DRAW`/`BOX`/`CIRCLE`, `SCREEN FLIP`, user-defined graphics and G-mode in mode 1, and SAY/OpticVoice.
+- The **128K edition** uses that same main ROM in slot 0, plus an **extension ROM in slot 1**. It adds `SCREEN 0`–`3` (including 32-column hi-res text with a new 8×8 font), chunky and attribute graphics, `PLOT`/`DRAW`/`BOX`/`CIRCLE`, `SCREEN FLIP`, user-defined graphics and G-mode in mode 1, SAY/OpticVoice, and in v1.2 AY sound (`SOUND`, `NOISE`, `ENVELOPE`), masked `SPRITE`s and `OPEN #` / `CLOSE #` streams.
 
 The boot message reads:
 
@@ -17,7 +17,7 @@ The boot message reads:
 OpticOS (c) 2026 Optica Technology Design
 ```
 
-**Status: v1.1.** Phases 0–5 of the 48K ROM are complete, and the 128K edition's screen, graphics, UDG and SAY features ship in the same release. The ROM boots, loads ordinary game tapes, runs structured OpticBASIC programs, and has a Sinclair-style line editor. The **[user manual (PDF)](docs/manual/OpticOS_User_Manual.pdf)** covers the 48K system, with worked examples ([source](docs/manual)). The **[example tape](examples)** (`.tap` and `.tzx`) holds the manual's examples and three more, verified in Fuse; the 128K demos `flags128`, `circles128` and `udg128` are in the same folder. OpticOS has been run on real hardware, a Cobra (see [Running OpticOS](#running-opticos)), but not yet on an original Sinclair Spectrum. The design is in the [specification (PDF)](docs/spec.pdf) ([Markdown](docs/spec.md)); §4.8 lists what is built in the main ROM. The 128K screen model is described in [docs/opticbasic128-screen.md](docs/opticbasic128-screen.md).
+**Status: v1.2.** Phases 0–5 of the 48K ROM are complete, and the 128K edition's screen, graphics, UDG and SAY features arrived in v1.1, and v1.2 adds AY sound, masked sprites and I/O streams to the 128K extension ROM. The ROM boots, loads ordinary game tapes, runs structured OpticBASIC programs, and has a Sinclair-style line editor. The **[user manual (PDF)](docs/manual/OpticOS_User_Manual.pdf)** covers the 48K system, with worked examples ([source](docs/manual)). The **[example tape](examples)** (`.tap` and `.tzx`) holds the manual's examples and three more, verified in Fuse; the 128K demos `flags128`, `circles128`, `udg128` and `sprite128` are in the same folder. OpticOS has been run on real hardware, a Cobra (see [Running OpticOS](#running-opticos)), but not yet on an original Sinclair Spectrum. The design is in the [specification (PDF)](docs/spec.pdf) ([Markdown](docs/spec.md)); §4.8 lists what is built in the main ROM. The 128K screen model is described in [docs/opticbasic128-screen.md](docs/opticbasic128-screen.md).
 
 | Phase | What it delivered | Report |
 |---|---|---|
@@ -44,7 +44,10 @@ OpticOS (c) 2026 Optica Technology Design
 | `SCREEN FLIP` | No | Modes 2 and 3 |
 | User-defined graphics (UDGs) | No (codes 128–255 print as `?`) | Mode 1 only: 21 glyphs, codes 144–164 |
 | G-mode (Caps+9, keys a–u) | No | Mode 1 only, inside strings |
-| SAY / OpticVoice | No | Yes, in the same extension ROM |
+| `SOUND`, `NOISE`, `ENVELOPE` (AY sound) | No | Yes (v1.2) |
+| `SPRITE` (masked sprites) | No | Yes (v1.2), modes 0–2 |
+| `OPEN #` / `CLOSE #` streams | No | Yes (v1.2) |
+| SAY / OpticVoice | No | Yes, from the OpticVoice tape (the extension ROM holds only the `SAY` stub) |
 | `LOAD ""` of ordinary game tapes | Yes | Yes (in the 48K-compatible text mode) |
 
 The same character-set display (codes 32–127) in both text modes. These are Fuse screen grabs.
@@ -72,15 +75,15 @@ The 48K edition is the 16K ROM image **`opticos.rom`**. Install it in place of t
 - **Tape compatibility.** The standard ROM tape format and entry points (`LD-BYTES`, `SA-BYTES`, `BEEPER`, the RST vectors and others) are kept, so `LOAD ""` loads ordinary games, including ones with a BASIC loader, through a small legacy shim.
 - **Clean-room implementation.** OpticOS contains no Sinclair, Amstrad or Tasword code or artwork. A build check confirms that no run of 12 or more bytes is shared with the original ROM.
 
-Not in the 48K edition: UDGs (codes 128–255 print as `?`), `CIRCLE`, `BOX`, `SCREEN` modes 1–3, `SCREEN FLIP`, and SAY/OpticVoice — those belong to the [128K edition](#the-128k-edition). Dropped by decision (spec §12) from the 48K ROM: `LABEL`/`GOTO`, `SOUND`, `ASN`/`ACS`, `SCREEN$()`, `ATTR`, `POINT`, `FIND`, `CONT`, array parameters by reference, `CALL` register arguments, `CAT`, the OpticBASIC `SCREEN$` tape forms (legacy loaders keep `LOAD "" SCREEN$`) and `JOY`.
+Not in the 48K edition: UDGs (codes 128–255 print as `?`), `CIRCLE`, `BOX`, `SCREEN` modes 1–3, `SCREEN FLIP`, `SOUND`/`NOISE`/`ENVELOPE`, `SPRITE`, `OPEN #` and SAY/OpticVoice — those belong to the [128K edition](#the-128k-edition). Dropped by decision (spec §12) from the 48K ROM: `LABEL`/`GOTO`, `SOUND`, `ASN`/`ACS`, `SCREEN$()`, `ATTR`, `POINT`, `FIND`, `CONT`, array parameters by reference, `CALL` register arguments, `CAT`, the OpticBASIC `SCREEN$` tape forms (legacy loaders keep `LOAD "" SCREEN$`) and `JOY`.
 
 ### Screen grabs
 
-The boot screen, captured from Fuse with the v1.1 ROM:
+The boot screen, captured from Fuse with the v1.2 ROM:
 
-![OpticOS v1.1 boot screen in Fuse](docs/screenmodes/boot_v1.1.png)
+![OpticOS v1.2 boot screen in Fuse](docs/screenmodes/boot_v1.2.png)
 
-*Colour bar, `OpticOS (c) 2026 Optica Technology Design`, `OpticBASIC v1.1`, and the `]` prompt.*
+*Colour bar, `OpticOS (c) 2026 Optica Technology Design`, `OpticBASIC v1.2`, and the `]` prompt.*
 
 The 256×192 hi-res bitmap used by the 48K edition is the same as `SCREEN 0` on 128K. This Union Flag was captured from the flags demo in that mode. `PLOT` and `DRAW` on 48K use the same screen.
 
@@ -105,7 +108,7 @@ fuse-sdl --machine 48 --rom-48 opticos.rom                     # .tap files load
 fuse-sdl --machine 48 --rom-48 opticos.rom --no-traps --no-detect-loader --no-accelerate-loader
 ```
 
-Use the `opticos.rom` from the [v1.1 release](https://github.com/brixham99/OpticOS/releases) (or `build/opticos.rom` if you built from source). Since v1.0.1 the ROM keeps the tape layout that emulator traps expect, so Fuse's tape traps work and `.tap` files load at once; v1.0 itself needs `--no-traps`. The second line turns the traps and loader acceleration off, so tapes load from the real signal in real time, as on a Spectrum. See [Running OpticOS](#running-opticos) for The Spectrum (2024), the Cobra, and other machines.
+Use the `opticos.rom` from the [v1.2 release](https://github.com/brixham99/OpticOS/releases/tag/v1.2) (or `build/opticos.rom` if you built from source). Since v1.0.1 the ROM keeps the tape layout that emulator traps expect, so Fuse's tape traps work and `.tap` files load at once; v1.0 itself needs `--no-traps`. The second line turns the traps and loader acceleration off, so tapes load from the real signal in real time, as on a Spectrum. See [Running OpticOS](#running-opticos) for The Spectrum (2024), the Cobra, and other machines.
 
 ## The 128K edition
 
@@ -114,7 +117,7 @@ The 128K edition needs **two files**. The Sinclair 128K ROMs are not used and ar
 | File | Slot | What it is |
 |---|---|---|
 | `opticos.rom` | 0 | The same 16K OpticOS ROM as the 48K edition |
-| `opticos128ext.rom` | 1 | The extension ROM: `SCREEN`, graphics, UDGs and G-mode, SAY/OpticVoice |
+| `opticos128ext.rom` | 1 | The extension ROM: `SCREEN`, graphics, UDGs and G-mode, AY sound, sprites, streams, and the `SAY` stub |
 
 ### What it adds
 
@@ -125,11 +128,16 @@ The 128K edition needs **two files**. The Sinclair 128K ROMs are not used and ar
 - Text printed in mode 2 or 3 goes back to the **last text mode** used (0 or 1), not always to mode 0.
 - **`PLOT`**, **`DRAW`**, **`BOX`** and **`CIRCLE`** in every screen mode; **`SCREEN FLIP`** in modes 2 and 3; **`POINT`**.
 - **UDGs in mode 1 only:** 21 glyphs at codes 144–164, 8×8, read from the UDG system-variable area above RAMTOP and POKEd from BASIC. In mode 0 they print as `?` and the stored byte is left intact. **G-mode** (Caps+9) inserts codes 144–164 from keys a–u, in mode 1 only, and only inside strings.
-- **SAY / OpticVoice**, in the same extension ROM. The speech data is on `say128.tzx` (or `.tap`) in the [v1.1 release](https://github.com/brixham99/OpticOS/releases). Load it once per session with `LOAD ""` (or `SAY LOAD`); that fills RAM banks 4, 6, 1 and 3. Until then, SAY reports `No speech data in bank 4`.
+- **`SOUND c,p,v`** (v1.2) plays AY tone period `p` (1–4095, 0 = off) on channel `c` (1–3) at volume `v` (0–15, or 16 to follow the envelope). The frequency is 1773400 / (16 × p) Hz, so 254 is about 436 Hz. **`NOISE c,n,v`** plays noise period 1–31 on a channel instead (one noise generator is shared). **`ENVELOPE p,s`** sets the envelope period (0–65535) and shape (0–15). `SOUND` or `NOISE` on their own silence all three channels. Sounds keep playing until changed, so time them with `WAIT`: `SOUND 1,254,15: WAIT 50: SOUND`.
+- **`SPRITE k,x,y`** (v1.2) shows masked sprite `k` (0–63) with its bottom-left corner at (x,y), and **`SPRITE k`** hides it again. In `SCREEN 0` and `SCREEN 1` a sprite is 16×16 pixels at any pixel position, clipped at every edge. In `SCREEN 2` it is 8×8 chunks, each with its own colour, moving in whole chunks. Sprite data sits above RAMTOP (`CLEAR 65367-128*n` makes room for `n` sprites). See [docs/opticbasic128-screen.md](docs/opticbasic128-screen.md) for the data layout.
+- **Streams** (v1.2): `OPEN #n,"AI"` (n 4–15) and `CLOSE #n`; `PRINT #n` and `INPUT #n` work on streams 0–3 (the screen and keyboard) and on an open `"AI"` stream, which reports `Not connected` until the LLM link is written. They are groundwork for that link.
+- **SAY / OpticVoice** is tape-only from v1.2. The extension ROM keeps only a small `SAY` stub; until the OpticVoice speech tape has put its engine in bank 4, `SAY` reports `Speech not loaded`. The tapes are built and released by the [OpticVoice](https://github.com/brixham99/OpticVoice) project, not with OpticOS. The `say128` tape on the v1.1 release belongs to the v1.1 extension ROM, which still held the engine.
 
-The 128K demo tapes in [`examples/`](examples) are `flags128` (the flag in modes 0, 2 and 3), `circles128` (`CIRCLE` in modes 0–3) and `udg128` (a spaceship and an alien POKEd as UDGs and printed in mode 1). Load with `LOAD ""`, then play the tape. There are no line numbers in the demos.
+The 128K demo tapes in [`examples/`](examples) are `sprite128` (masked sprites over busy text and lines in `SCREEN 1`, then chunky sprites in `SCREEN 2`; load it, type `RUN`, and press a key at each pause), `flags128` (the flag in modes 0, 2 and 3), `circles128` (`CIRCLE` in modes 0–3) and `udg128` (a spaceship and an alien POKEd as UDGs and printed in mode 1). Load with `LOAD ""`, then play the tape. There are no line numbers in the demos.
 
 A fuller account of the screen model is in [docs/opticbasic128-screen.md](docs/opticbasic128-screen.md).
+
+A game that uses all of this is **[Prism Rain](https://github.com/brixham99/Prism-Rain)**: `SCREEN 2` chunky sprites, `SOUND`, `NOISE` and `ENVELOPE` for a three-channel title tune and effects, written entirely in OpticBASIC. It needs the v1.2 ROMs.
 
 ### Screen grabs
 
@@ -150,7 +158,7 @@ fuse-sdl --machine 128 --rom-128-0 opticos.rom --rom-128-1 opticos128ext.rom
 fuse-sdl --machine 128 --rom-128-0 opticos.rom --rom-128-1 opticos128ext.rom --no-traps --no-detect-loader --no-accelerate-loader
 ```
 
-Use both files from the [v1.1 release](https://github.com/brixham99/OpticOS/releases) (or `build/opticos.rom` and `build/opticos128ext.rom` if you built from source). Do not install a Sinclair 128K ROM in either slot. The 48K hardware and installation notes below still apply to the main ROM on a 48K machine; the extension ROM is only for a 128K configuration.
+Use both files from the [v1.2 release](https://github.com/brixham99/OpticOS/releases/tag/v1.2) (or `build/opticos.rom` and `build/opticos128ext.rom` if you built from source). Do not install a Sinclair 128K ROM in either slot. The 48K hardware and installation notes below still apply to the main ROM on a 48K machine; the extension ROM is only for a 128K configuration.
 
 ## A short example
 
@@ -235,9 +243,9 @@ James Andrews has OpticOS running natively on a [ClockworkPi](https://www.clockw
 
 Questions, reports and ideas are welcome in the [Spectrum Computing forum thread](https://spectrumcomputing.co.uk/forums/viewtopic.php?f=3&t=16427).
 
-## ROM byte usage (v1.1)
+## ROM byte usage (v1.2)
 
-16,282 of 16,384 bytes are placed, leaving **102 free**. The 48K-only v1.0.4 ROM had 116 free, which remains the accepted margin for that baseline (agreed by Nathan in place of the earlier rule of at least 221 spare; 256 until v1.0.1; v1.0.2 had 227 free). v1.1 adds the 128K hooks in the main ROM (SCREEN/SAY, editor width, G-mode, the tokeniser UDG guard, and the `CLEAR` cap that reserves the UDG area). The slightly shorter `OpticBASIC v1.1` banner saves two bytes compared with v1.0.4. The 128K extension ROM has 1,204 bytes free.
+16,291 of 16,384 bytes are placed, leaving **93 free** (v1.1 had 102: v1.2 adds 9 bytes of hooks in the main ROM so that `PRINT #` and `INPUT #` can reach the extension ROM; the rest of the new work is in the extension ROM). The 48K-only v1.0.4 ROM had 116 free, which remains the accepted margin for that baseline (agreed by Nathan in place of the earlier rule of at least 221 spare; 256 until v1.0.1; v1.0.2 had 227 free). v1.1 adds the 128K hooks in the main ROM (SCREEN/SAY, editor width, G-mode, the tokeniser UDG guard, and the `CLEAR` cap that reserves the UDG area). The slightly shorter `OpticBASIC v1.1` banner saves two bytes compared with v1.0.4. The 128K extension ROM has 6,840 bytes free in v1.2 (1,204 in v1.1), because the speech engine moved to tape.
 
 By module, as `tools/check_layout.py` reports them:
 
