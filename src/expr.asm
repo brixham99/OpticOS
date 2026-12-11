@@ -87,7 +87,7 @@ d_add:  defw ev_mul
         defw op_sub
         defb 0
 ev_mul: ld hl,d_mul
-        jp lvl
+        jr lvl
 d_mul:  defw ev_una
         defb '*'
         defw op_mul

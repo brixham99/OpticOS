@@ -141,3 +141,39 @@ Caps+9 toggles G-mode in SCREEN 1 only.  While it is on, a–u / A–U insert co
 `USR "a"` was not added: after G-mode, the tokeniser and the CLEAR cap, section K had only three free bytes, which is not enough for a string form of USR.  `PEEK` of the UDG sysvar still gives the address of glyph `a`.
 
 The demo `examples/src/udg128.bas` (tape `examples/udg128.tap` / `.tzx`) POKEs a spaceship and an alien and prints them in SCREEN 1.  The screenshot is `docs/screenmodes/udg_mode1.png`.
+
+## Sound and streams (say128-remodel step 3)
+
+| Statement | Meaning |
+|---|---|
+| `SOUND c,p,v` | Channel c 1–3 plays AY tone period p 1–4095 (0 = off) at volume v 0–15, or 16 to follow the envelope. Frequency is 1773400 / (16 × p) Hz; 254 is about 436 Hz. |
+| `NOISE c,n,v` | Channel c plays noise period n 1–31 (0 = off) instead of a tone. One noise generator is shared. |
+| `ENVELOPE p,s` | Envelope period 0–65535 and shape 0–15 (restarts it). |
+| `SOUND` / `NOISE` | On their own: all channels silent. |
+| `OPEN #n,"AI"` | n 4–15. `"AI"` is the only device (groundwork for the LLM link). |
+| `CLOSE #n` | Closes it. |
+| `PRINT #n…` / `INPUT #n…` | n 0–3: screen and keyboard, as `PRINT` / `INPUT`. An open `"AI"` stream: `Not connected` until the link is written. Not open: `No such stream`. |
+
+Sounds keep playing until changed; time them with `WAIT`. For example `SOUND 1,254,15: WAIT 50: SOUND`, or `ENVELOPE 600,14: SOUND 3,200,16: WAIT 100: SOUND`.
+
+## Masked sprites (say128-remodel)
+
+| Statement | Meaning |
+|---|---|
+| `SPRITE k,x,y` | Show sprite k (0–63) with its bottom-left corner at (x,y), as BOX does. If it was already showing, its old place is restored first, so one statement moves it. |
+| `SPRITE k` | Hide it: the background saved behind it goes back. |
+
+- **SCREEN 0 / 1:** 16 × 16 pixels at any pixel position (x −16…255, y −16…191), shifted as needed and clipped at every edge. The screen is `(screen AND NOT mask) OR image`. Attributes are not touched.
+- **SCREEN 2:** 8 × 8 chunks that move in whole chunks (x −16…127, y −16…191; only 0–63 / 0–47 show). Each chunk has its own colour (0–15, or 16+ for see-through), and the changed cells are drawn once per statement. SCREEN 3: `Value outside range`.
+- **Memory:** sprites live above RAMTOP and below the UDGs, never in bank 7 or the speech banks. `CLEAR 65367-128*n` makes room for n sprites, and sprite k is the 128 bytes at `DPEEK 23730+1+128*k`:
+
+| Offset | SCREEN 0/1 | SCREEN 2 |
+|---|---|---|
+| +0 | image, 16 rows × 2 bytes, left byte first | 64 chunk colours, 8 rows of 8 from the top |
+| +32 | mask, the same layout (1 = covers) | (part of the colours) |
+| +64 | saved background (48) | saved background (32) |
+| +112 | x (2), top row, shown tag and its complement | the same |
+
+- Where sprites overlap, hide them in the reverse order. Hide them before `CLS` or `SCREEN`, and change a sprite's data only while it is hidden.
+- Demo: `examples/sprite128.tap` (source `examples/src/sprite128.bas`): busy text and lines, five clipped sprites, a moving one, then all hidden; then the same in SCREEN 2 over colour bars. Press a key at each pause.
+- ROM: 591 bytes (about 410 for SCREEN 0/1, 180 for SCREEN 2); no main-ROM bytes.

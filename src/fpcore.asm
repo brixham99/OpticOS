@@ -330,7 +330,7 @@ fp_set_int:
         rla
         sbc a,a
         ld c,a
-        jp si_put
+        jr si_put
 ; fp_get_int: HL = number -> DE = nearest integer (two's complement),
 ; A = $00 or $FF (sign, giving -65535..65535); CF set if out of range.
 fp_get_int:

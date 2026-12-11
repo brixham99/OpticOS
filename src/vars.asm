@@ -7,6 +7,8 @@ F_FN    equ 3
 F_TRY   equ 4
 F_LOC   equ 5
 m_var_s:
+in_hash: cp '#'                  ; INPUT #n: to the 128K extension, else Syntax
+        jp z,ext_hook
 err_syn:  rst 8
         defb ERR_SYN
 err_type: rst 8
